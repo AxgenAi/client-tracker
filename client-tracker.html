@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Client Tracker</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:14px;background:#f5f7fa;color:#1a1a2e;min-height:100vh}
+:root{--blue:#185FA5;--blue-light:#E6F1FB;--green:#3B6D11;--green-light:#EAF3DE;--red:#A32D2D;--red-light:#FCEBEB;--amber:#BA7517;--amber-light:#FAEEDA;--border:#e2e8f0;--radius:8px;--radius-lg:12px}
+
+#login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh}
+.login-card{background:#fff;border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:2.5rem 2rem;width:340px;text-align:center}
+.login-card h1{font-size:20px;font-weight:500;margin-bottom:6px}
+.login-card p{font-size:13px;color:#666;margin-bottom:1.5rem}
+.g-btn{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;border:0.5px solid var(--border);border-radius:var(--radius);background:#fff;cursor:pointer;font-size:14px;font-weight:500;transition:background 0.15s}
+.g-btn:hover{background:#f5f7fa}
+.g-btn svg{width:18px;height:18px;flex-shrink:0}
+
+#app{display:none}
+nav{background:#fff;border-bottom:0.5px solid var(--border);padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;height:52px}
+.nav-left{display:flex;align-items:center;gap:1.5rem}
+.nav-brand{font-size:15px;font-weight:500}
+.nav-tabs{display:flex;gap:4px}
+.nav-tab{padding:6px 14px;border-radius:var(--radius);border:none;background:transparent;cursor:pointer;font-size:13px;color:#666;transition:all 0.15s}
+.nav-tab.active{background:var(--blue-light);color:var(--blue);font-weight:500}
+.nav-tab:hover:not(.active){background:#f5f7fa}
+.nav-right{display:flex;align-items:center;gap:10px}
+.user-pill{font-size:12px;color:#666}
+.sign-out{font-size:12px;padding:5px 12px;border:0.5px solid var(--border);border-radius:var(--radius);background:transparent;cursor:pointer;color:#666}
+.sign-out:hover{background:#f5f7fa}
+
+main{padding:1.5rem;max-width:1200px;margin:0 auto}
+
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:1.5rem}
+.metric{background:#fff;border-radius:var(--radius);padding:1rem;border:0.5px solid var(--border)}
+.metric-label{font-size:12px;color:#888;margin-bottom:4px}
+.metric-value{font-size:22px;font-weight:500}
+.metric-value.green{color:var(--green)}
+.metric-value.red{color:var(--red)}
+.metric-value.amber{color:var(--amber)}
+
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:1rem;flex-wrap:wrap}
+.toolbar input[type=text]{flex:1;min-width:180px;padding:7px 12px;border:0.5px solid var(--border);border-radius:var(--radius);font-size:13px;background:#fff}
+.toolbar select{padding:7px 10px;border:0.5px solid var(--border);border-radius:var(--radius);font-size:13px;background:#fff;color:#1a1a2e}
+.btn-primary{padding:7px 16px;background:var(--blue);color:#fff;border:none;border-radius:var(--radius);cursor:pointer;font-size:13px;font-weight:500;white-space:nowrap}
+.btn-primary:hover{background:#0C447C}
+.btn-outline{padding:7px 14px;background:#fff;color:#1a1a2e;border:0.5px solid var(--border);border-radius:var(--radius);cursor:pointer;font-size:13px}
+.btn-outline:hover{background:#f5f7fa}
+
+.table-wrap{background:#fff;border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{background:#f8fafc;padding:10px 12px;text-align:left;font-size:12px;font-weight:500;color:#888;border-bottom:0.5px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td{padding:10px 12px;border-bottom:0.5px solid var(--border);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1a1a2e}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#f8fafc}
+
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:500}
+.badge-paid{background:var(--green-light);color:var(--green)}
+.badge-partial{background:var(--amber-light);color:var(--amber)}
+.badge-overdue{background:var(--red-light);color:var(--red)}
+.badge-pending{background:#f1f5f9;color:#64748b}
+.badge-cancelled{background:#f1f5f9;color:#94a3b8}
+.amount-red{color:var(--red);font-weight:500}
+.amount-green{color:var(--green);font-weight:500}
+
+.action-btn{padding:4px 10px;border:0.5px solid var(--border);border-radius:var(--radius);background:#fff;cursor:pointer;font-size:12px;color:#555;margin-right:4px}
+.action-btn:hover{background:#f5f7fa}
+.action-btn.danger{color:var(--red)}
+.action-btn.danger:hover{background:var(--red-light);border-color:var(--red)}
+.action-btn.primary-sm{color:var(--blue);border-color:#b5d4f4}
+.action-btn.primary-sm:hover{background:var(--blue-light)}
+
+.expand-row td{padding:0!important;border-bottom:0.5px solid var(--border)}
+.payments-panel{background:#f8fafc;padding:1rem 1.5rem}
+.payments-panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.payments-panel-header span{font-size:12px;font-weight:500;color:#888}
+.payment-items{display:flex;flex-direction:column;gap:6px}
+.payment-item{display:grid;grid-template-columns:120px 130px 1fr auto;gap:12px;align-items:center;background:#fff;border:0.5px solid var(--border);border-radius:var(--radius);padding:8px 12px;font-size:13px}
+.payment-item .p-date{color:#888;font-size:12px}
+.payment-item .p-amt{font-weight:500;color:var(--green)}
+.payment-item .p-note{color:#555;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.payment-item .p-actions{display:flex;gap:4px;justify-content:flex-end}
+.no-payments{font-size:13px;color:#999;padding:8px 0}
+
+.empty-state{text-align:center;padding:3rem 1rem;color:#999;font-size:13px}
+
+.modal-bg{display:none;position:absolute;top:0;left:0;width:100%;background:rgba(0,0,0,0.35);z-index:100;min-height:100%;padding:2rem 1rem;align-items:flex-start;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:var(--radius-lg);padding:1.5rem;width:100%;max-width:480px;border:0.5px solid var(--border)}
+.modal h2{font-size:16px;font-weight:500;margin-bottom:1.25rem}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-row.single{grid-template-columns:1fr}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:12px;color:#666;font-weight:500}
+.form-group input,.form-group select,.form-group textarea{padding:7px 10px;border:0.5px solid var(--border);border-radius:var(--radius);font-size:13px;background:#fff;color:#1a1a2e;width:100%}
+.form-group textarea{resize:vertical;min-height:60px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem;padding-top:1rem;border-top:0.5px solid var(--border)}
+
+.error-msg{background:var(--red-light);color:var(--red);padding:10px 14px;border-radius:var(--radius);font-size:13px;margin-bottom:1rem}
+.success-msg{background:var(--green-light);color:var(--green);padding:10px 14px;border-radius:var(--radius);font-size:13px;margin-bottom:1rem}
+.debit-row td{background:#fffbfb}
+.credit-row td{background:#f9fffe}
+.client-name-cell{cursor:pointer;color:var(--blue);font-weight:500}
+.client-name-cell:hover{text-decoration:underline}
+.chevron{display:inline-block;transition:transform 0.2s;margin-right:6px;font-style:normal;font-size:11px;color:#888}
+.chevron.open{transform:rotate(90deg)}
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-card">
+    <h1>Client Tracker</h1>
+    <p>Sign in with your Google account to continue.</p>
+    <button class="g-btn" id="sign-in-btn">
+      <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+      Sign in with Google
+    </button>
+    <p id="login-error" style="color:var(--red);font-size:12px;margin-top:12px;display:none"></p>
+  </div>
+</div>
+
+<div id="app" style="position:relative">
+  <nav>
+    <div class="nav-left">
+      <span class="nav-brand">Client Tracker</span>
+      <div class="nav-tabs">
+        <button class="nav-tab active" onclick="switchTab('clients')">Clients</button>
+        <button class="nav-tab" onclick="switchTab('accounts')">Accounts</button>
+      </div>
+    </div>
+    <div class="nav-right">
+      <span class="user-pill" id="user-name"></span>
+      <button class="sign-out" onclick="signOut()">Sign out</button>
+    </div>
+  </nav>
+
+  <main>
+    <div id="msg-area"></div>
+
+    <!-- CLIENTS TAB -->
+    <div id="tab-clients">
+      <div class="summary-grid" id="client-summary"></div>
+      <div class="toolbar">
+        <input type="text" id="client-search" placeholder="Search clients..." oninput="renderClients()"/>
+        <select id="client-filter" onchange="renderClients()">
+          <option value="">All statuses</option>
+          <option>Paid</option><option>Partial</option><option>Overdue</option><option>Pending</option><option>Cancelled</option>
+        </select>
+        <button class="btn-primary" onclick="openClientModal()">+ Add client</button>
+        <button class="btn-outline" onclick="loadAll()">↻ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:22%">Client</th>
+              <th style="width:11%">Start</th>
+              <th style="width:11%">End</th>
+              <th style="width:12%">Invoice</th>
+              <th style="width:11%">Collected</th>
+              <th style="width:11%">Outstanding</th>
+              <th style="width:9%">Status</th>
+              <th style="width:13%">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="clients-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ACCOUNTS TAB -->
+    <div id="tab-accounts" style="display:none">
+      <div class="summary-grid" id="accounts-summary"></div>
+      <div class="toolbar">
+        <input type="text" id="acct-search" placeholder="Search transactions..." oninput="renderAccounts()"/>
+        <select id="acct-filter" onchange="renderAccounts()">
+          <option value="">All categories</option>
+          <option>Expense</option><option>Income</option><option>CA Fees</option><option>Commission</option><option>NA</option><option>Misc</option>
+        </select>
+        <button class="btn-primary" onclick="openAcctModal()">+ Add transaction</button>
+        <button class="btn-outline" onclick="loadAll()">↻ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:11%">Date</th>
+              <th style="width:26%">Description</th>
+              <th style="width:13%">Category</th>
+              <th style="width:11%">Debit (out)</th>
+              <th style="width:11%">Credit (in)</th>
+              <th style="width:11%">Balance</th>
+              <th style="width:10%">Reference</th>
+              <th style="width:7%">Del</th>
+            </tr>
+          </thead>
+          <tbody id="accounts-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- CLIENT MODAL -->
+  <div class="modal-bg" id="client-modal">
+    <div class="modal">
+      <h2 id="client-modal-title">Add client</h2>
+      <div class="form-row">
+        <div class="form-group"><label>Client name *</label><input type="text" id="f-name"/></div>
+        <div class="form-group"><label>Invoice total (₹)</label><input type="number" id="f-invoice" placeholder="0"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Service start</label><input type="date" id="f-start"/></div>
+        <div class="form-group"><label>Service end</label><input type="date" id="f-end"/></div>
+      </div>
+      <div class="form-row single">
+        <div class="form-group"><label>Status</label>
+          <select id="f-status"><option>Pending</option><option>Paid</option><option>Partial</option><option>Overdue</option><option>Cancelled</option></select>
+        </div>
+      </div>
+      <div class="form-row single">
+        <div class="form-group"><label>Notes</label><textarea id="f-notes"></textarea></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeClientModal()">Cancel</button>
+        <button class="btn-primary" onclick="saveClient()">Save client</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAYMENT MODAL -->
+  <div class="modal-bg" id="payment-modal">
+    <div class="modal">
+      <h2 id="payment-modal-title">Add payment</h2>
+      <input type="hidden" id="pm-client-name"/>
+      <input type="hidden" id="pm-row"/>
+      <div class="form-row">
+        <div class="form-group"><label>Date *</label><input type="date" id="pm-date"/></div>
+        <div class="form-group"><label>Amount (₹) *</label><input type="number" id="pm-amount" placeholder="0"/></div>
+      </div>
+      <div class="form-row single">
+        <div class="form-group"><label>Note</label><input type="text" id="pm-note" placeholder="e.g. Advance, Final, Installment 2..."/></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closePaymentModal()">Cancel</button>
+        <button class="btn-primary" onclick="savePayment()">Save payment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCOUNT MODAL -->
+  <div class="modal-bg" id="acct-modal">
+    <div class="modal">
+      <h2 id="acct-modal-title">Add transaction</h2>
+      <div class="form-row">
+        <div class="form-group"><label>Date *</label><input type="date" id="af-date"/></div>
+        <div class="form-group"><label>Category</label>
+          <select id="af-cat"><option>Expense</option><option>Income</option><option>CA Fees</option><option>Commission</option><option>NA</option><option>Misc</option></select>
+        </div>
+      </div>
+      <div class="form-row single">
+        <div class="form-group"><label>Description *</label><input type="text" id="af-desc"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Debit — out (₹)</label><input type="number" id="af-debit" placeholder="0"/></div>
+        <div class="form-group"><label>Credit — in (₹)</label><input type="number" id="af-credit" placeholder="0"/></div>
+      </div>
+      <div class="form-row single">
+        <div class="form-group"><label>Reference</label><input type="text" id="af-ref"/></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeAcctModal()">Cancel</button>
+        <button class="btn-primary" onclick="saveAcct()">Save transaction</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SHEET_ID='1npRaGG0SO7JCzWCjmkhI3_Q2L6wv-TupUZCBeOy5x1A';
+const CLIENT_ID='521675211384-sag62ar8hu0i968mq8lvs2gkrd54ito7.apps.googleusercontent.com';
+const SCOPES='https://www.googleapis.com/auth/spreadsheets';
+
+let tokenClient, accessToken=sessionStorage.getItem('gToken')||null;
+let clientsData=[], accountsData=[], paymentsData=[];
+let editingClientRow=null, editingAcctRow=null;
+let expandedClients=new Set();
+let sheetMeta=null;
+
+function parseAmt(v){
+  if(v===undefined||v===null||v==='')return 0;
+  return parseFloat(String(v).replace(/[₹,\s]/g,''))||0;
+}
+function toISODate(d){
+  if(!d)return'';
+  const p=d.split('/');
+  if(p.length===3){const[dd,mm,yyyy]=p;return`${yyyy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;}
+  return d;
+}
+function fmt(n){const v=parseFloat(n)||0;return'₹'+v.toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function fmtOrDash(n){const v=parseFloat(n)||0;if(v===0)return'—';return'₹'+v.toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function fmtDate(d){if(!d)return'—';const p=d.split('-');if(p.length===3)return p[2]+'/'+p[1]+'/'+p[0].slice(2);return d;}
+function today(){return new Date().toISOString().split('T')[0];}
+
+window.onload=()=>{
+  google.accounts.id.initialize({client_id:CLIENT_ID,callback:()=>{}});
+  tokenClient=google.accounts.oauth2.initTokenClient({
+    client_id:CLIENT_ID,scope:SCOPES,
+    callback:(resp)=>{
+      if(resp.error){showLoginError('Auth failed: '+resp.error);return;}
+      accessToken=resp.access_token;
+      sessionStorage.setItem('gToken',accessToken);
+      document.getElementById('login-screen').style.display='none';
+      document.getElementById('app').style.display='block';
+      loadAll();
+    }
+  });
+  document.getElementById('sign-in-btn').onclick=()=>tokenClient.requestAccessToken({prompt:'consent'});
+  // If we have a stored token, try to use it directly
+  if(accessToken){
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app').style.display='block';
+    loadAll().catch(()=>{
+      // Token expired — force re-login
+      sessionStorage.removeItem('gToken');
+      accessToken=null;
+      document.getElementById('login-screen').style.display='flex';
+      document.getElementById('app').style.display='none';
+    });
+  }
+};
+
+function showLoginError(msg){const el=document.getElementById('login-error');el.textContent=msg;el.style.display='block';}
+function signOut(){
+  google.accounts.oauth2.revoke(accessToken,()=>{});
+  accessToken=null;
+  sessionStorage.removeItem('gToken');
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('app').style.display='none';
+}
+
+async function sheetReq(method,range,body){
+  const base=`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`;
+  let url,opts={headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'}};
+  if(method==='GET'){
+    url=`${base}/values/${encodeURIComponent(range)}`;
+    opts.method='GET';
+  } else if(method==='POST'){
+    url=`${base}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+    opts.method='POST';
+    opts.body=JSON.stringify(body);
+  } else if(method==='PUT'){
+    url=`${base}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
+    opts.method='PUT';
+    opts.body=JSON.stringify(body);
+  } else if(method==='DELETE'){
+    url=`${base}:batchUpdate`;
+    opts.method='POST';
+    opts.body=JSON.stringify(body);
+  }
+  const r=await fetch(url,opts);
+  if(!r.ok){
+    let msg='Sheet error';
+    try{const e=await r.json();msg=e.error?.message||msg;}catch{}
+    throw new Error(`${r.status}: ${msg}`);
+  }
+  return r.json();
+}
+
+async function getSheetMeta(){
+  if(sheetMeta)return sheetMeta;
+  const r=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`,{headers:{Authorization:'Bearer '+accessToken}});
+  sheetMeta=await r.json();
+  return sheetMeta;
+}
+
+function getSheetId(title){
+  if(!sheetMeta)throw new Error('Sheet metadata not loaded');
+  const s=sheetMeta.sheets.find(s=>s.properties.title===title);
+  if(!s)throw new Error(`Sheet "${title}" not found`);
+  return s.properties.sheetId;
+}
+
+async function loadAll(){
+  showMsg('','');
+  try{
+    await getSheetMeta();
+    const[cr,ar,pr]=await Promise.all([
+      sheetReq('GET','Clients!A2:F'),
+      sheetReq('GET','Accounts!A2:G'),
+      sheetReq('GET','Payments!A2:E')
+    ]);
+    // Clients: A=Name B=ServiceStart C=ServiceEnd D=TotalAmount E=Status F=Notes
+    clientsData=(cr.values||[]).filter(r=>r[0]).map((r,i)=>({
+      row:i+2,
+      name:r[0]||'',
+      start:toISODate(r[1]||''),
+      end:toISODate(r[2]||''),
+      invoice:parseAmt(r[3]),
+      status:r[4]||'',
+      notes:r[5]||''
+    }));
+    // Accounts: A=Date B=Desc C=Cat D=Debit E=Credit F=Balance G=Reference — newest first
+    accountsData=(ar.values||[]).filter(r=>r[1]).map((r,i)=>({
+      row:i+2,
+      date:toISODate(r[0]||''),
+      desc:r[1]||'',
+      cat:r[2]||'',
+      debit:parseAmt(r[3]),
+      credit:parseAmt(r[4]),
+      reference:r[6]||''
+    })).reverse();
+    // Payments: A=ClientName B=Date C=Amount D=Note E=AddedOn
+    paymentsData=(pr.values||[]).filter(r=>r[0]).map((r,i)=>({
+      row:i+2,
+      clientName:r[0]||'',
+      date:toISODate(r[1]||''),
+      amount:parseAmt(r[2]),
+      note:r[3]||'',
+      addedOn:r[4]||''
+    }));
+    renderClients();renderAccounts();
+    updateClientSummary();updateAcctSummary();
+  }catch(e){showMsg('error','Failed to load: '+e.message);}
+}
+
+function switchTab(t){
+  document.getElementById('tab-clients').style.display=t==='clients'?'':'none';
+  document.getElementById('tab-accounts').style.display=t==='accounts'?'':'none';
+  document.querySelectorAll('.nav-tab').forEach((el,i)=>{
+    el.classList.toggle('active',(t==='clients'&&i===0)||(t==='accounts'&&i===1));
+  });
+}
+
+function showMsg(type,msg){
+  const el=document.getElementById('msg-area');
+  if(!msg){el.innerHTML='';return;}
+  el.innerHTML=`<div class="${type==='error'?'error-msg':'success-msg'}">${msg}</div>`;
+  if(type!=='error')setTimeout(()=>el.innerHTML='',3000);
+}
+
+function clientPayments(name){return paymentsData.filter(p=>p.clientName===name);}
+function clientCollected(name){return clientPayments(name).reduce((s,p)=>s+p.amount,0);}
+
+function updateClientSummary(){
+  const total=clientsData.length;
+  const attention=clientsData.filter(c=>c.status==='Overdue'||c.status==='Partial').length;
+  const totalInvoice=clientsData.reduce((s,c)=>s+c.invoice,0);
+  const totalCollected=clientsData.reduce((s,c)=>s+clientCollected(c.name),0);
+  document.getElementById('client-summary').innerHTML=`
+    <div class="metric"><div class="metric-label">Total clients</div><div class="metric-value">${total}</div></div>
+    <div class="metric"><div class="metric-label">Total invoiced</div><div class="metric-value">${fmt(totalInvoice)}</div></div>
+    <div class="metric"><div class="metric-label">Total collected</div><div class="metric-value green">${fmt(totalCollected)}</div></div>
+    <div class="metric"><div class="metric-label">Needs attention</div><div class="metric-value ${attention>0?'amber':''}">${attention}</div></div>`;
+}
+
+function updateAcctSummary(){
+  const credits=accountsData.reduce((s,r)=>s+r.credit,0);
+  const debits=accountsData.reduce((s,r)=>s+r.debit,0);
+  const balance=credits-debits;
+  document.getElementById('accounts-summary').innerHTML=`
+    <div class="metric"><div class="metric-label">Total transactions</div><div class="metric-value">${accountsData.length}</div></div>
+    <div class="metric"><div class="metric-label">Total credits (in)</div><div class="metric-value green">${fmt(credits)}</div></div>
+    <div class="metric"><div class="metric-label">Total debits (out)</div><div class="metric-value red">${fmt(debits)}</div></div>
+    <div class="metric"><div class="metric-label">Net balance</div><div class="metric-value ${balance>=0?'green':'red'}">${fmt(balance)}</div></div>`;
+}
+
+function badgeHtml(status){
+  const map={Paid:'paid',Partial:'partial',Overdue:'overdue',Pending:'pending',Cancelled:'cancelled'};
+  return`<span class="badge badge-${map[status]||'pending'}">${status||'—'}</span>`;
+}
+
+function toggleClient(name){
+  if(expandedClients.has(name))expandedClients.delete(name);
+  else expandedClients.add(name);
+  renderClients();
+}
+
+function renderClients(){
+  const q=(document.getElementById('client-search').value||'').toLowerCase();
+  const f=document.getElementById('client-filter').value;
+  const filtered=clientsData.filter(c=>{
+    if(f&&c.status!==f)return false;
+    if(q&&!c.name.toLowerCase().includes(q))return false;
+    return true;
+  });
+  const tbody=document.getElementById('clients-tbody');
+  if(!filtered.length){tbody.innerHTML='<tr><td colspan="8"><div class="empty-state">No clients found</div></td></tr>';return;}
+  let html='';
+  filtered.forEach(c=>{
+    const collected=clientCollected(c.name);
+    const outstanding=c.invoice-collected;
+    const isOpen=expandedClients.has(c.name);
+    const payments=clientPayments(c.name).sort((a,b)=>b.date.localeCompare(a.date));
+    html+=`<tr>
+      <td><i class="chevron ${isOpen?'open':''}" onclick="toggleClient('${c.name.replace(/'/g,"\\'")}')">&#9654;</i><span class="client-name-cell" onclick="toggleClient('${c.name.replace(/'/g,"\\'")}') ">${c.name}</span></td>
+      <td>${fmtDate(c.start)}</td>
+      <td>${fmtDate(c.end)}</td>
+      <td>${fmt(c.invoice)}</td>
+      <td class="amount-green">${fmt(collected)}</td>
+      <td class="${outstanding>0?'amount-red':''}">${outstanding>0?fmt(outstanding):'—'}</td>
+      <td>${badgeHtml(c.status)}</td>
+      <td>
+        <button class="action-btn primary-sm" onclick="openPaymentModal('${c.name.replace(/'/g,"\\'")}')">+ Pay</button>
+        <button class="action-btn" onclick="openClientModal(${c.row})">Edit</button>
+        <button class="action-btn danger" onclick="deleteClient(${c.row})">Del</button>
+      </td>
+    </tr>`;
+    if(isOpen){
+      html+=`<tr class="expand-row"><td colspan="8"><div class="payments-panel">
+        <div class="payments-panel-header">
+          <span>Payment history — ${c.name} (${payments.length} payment${payments.length!==1?'s':''})</span>
+          <button class="action-btn primary-sm" onclick="openPaymentModal('${c.name.replace(/'/g,"\\'")}')">+ Add payment</button>
+        </div>
+        <div class="payment-items">`;
+      if(!payments.length){
+        html+=`<div class="no-payments">No payments recorded yet.</div>`;
+      } else {
+        payments.forEach(p=>{
+          html+=`<div class="payment-item">
+            <span class="p-date">${fmtDate(p.date)}</span>
+            <span class="p-amt">${fmt(p.amount)}</span>
+            <span class="p-note">${p.note||'—'}</span>
+            <div class="p-actions">
+              <button class="action-btn danger" onclick="deletePayment(${p.row})">Del</button>
+            </div>
+          </div>`;
+        });
+      }
+      html+=`</div></div></td></tr>`;
+    }
+  });
+  tbody.innerHTML=html;
+}
+
+function renderAccounts(){
+  const q=(document.getElementById('acct-search').value||'').toLowerCase();
+  const f=document.getElementById('acct-filter').value;
+  const filtered=accountsData.filter(r=>{
+    if(f&&r.cat!==f)return false;
+    if(q&&!(r.desc+r.cat+r.reference).toLowerCase().includes(q))return false;
+    return true;
+  });
+  const tbody=document.getElementById('accounts-tbody');
+  if(!filtered.length){tbody.innerHTML='<tr><td colspan="7"><div class="empty-state">No transactions found</div></td></tr>';return;}
+  // Calculate running balance in original order then reverse for display
+  const forBalance=[...filtered].reverse();
+  let running=0;
+  const balances={};
+  forBalance.forEach(r=>{running+=r.credit-r.debit;balances[r.row]=running;});
+  tbody.innerHTML=filtered.map(r=>{
+    const bal=balances[r.row];
+    const cls=r.debit>0?'debit-row':r.credit>0?'credit-row':'';
+    return`<tr class="${cls}">
+      <td>${fmtDate(r.date)}</td>
+      <td title="${r.desc}">${r.desc}</td>
+      <td>${r.cat}</td>
+      <td class="${r.debit>0?'amount-red':''}">${r.debit>0?fmtOrDash(r.debit):'—'}</td>
+      <td class="${r.credit>0?'amount-green':''}">${r.credit>0?fmtOrDash(r.credit):'—'}</td>
+      <td class="${bal>=0?'amount-green':'amount-red'}">${fmt(bal)}</td>
+      <td style="color:#666;font-size:12px">${r.reference||'—'}</td>
+      <td><button class="action-btn danger" onclick="deleteAcct(${r.row})">Del</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function openClientModal(row=null){
+  editingClientRow=row;
+  document.getElementById('client-modal-title').textContent=row?'Edit client':'Add client';
+  if(row){
+    const c=clientsData.find(x=>x.row===row);
+    if(c){
+      document.getElementById('f-name').value=c.name;
+      document.getElementById('f-invoice').value=c.invoice||'';
+      document.getElementById('f-start').value=c.start;
+      document.getElementById('f-end').value=c.end;
+      document.getElementById('f-status').value=c.status||'Pending';
+      document.getElementById('f-notes').value=c.notes;
+    }
+  }else{
+    ['f-name','f-invoice','f-start','f-end','f-notes'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('f-status').value='Pending';
+  }
+  document.getElementById('client-modal').classList.add('open');
+}
+function closeClientModal(){document.getElementById('client-modal').classList.remove('open');}
+
+async function saveClient(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){alert('Client name is required');return;}
+  const row=[name,document.getElementById('f-start').value,document.getElementById('f-end').value,
+    parseAmt(document.getElementById('f-invoice').value)||'',
+    document.getElementById('f-status').value,
+    document.getElementById('f-notes').value];
+  try{
+    if(editingClientRow){
+      await sheetReq('PUT',`Clients!A${editingClientRow}:F${editingClientRow}`,{values:[row]});
+    }else{
+      await sheetReq('POST','Clients!A:F',{values:[row]});
+    }
+    closeClientModal();await loadAll();showMsg('success','Client saved.');
+  }catch(e){showMsg('error','Save failed: '+e.message);}
+}
+
+async function deleteClient(row){
+  if(!confirm('Delete this client? Their payment records will remain in the Payments sheet.'))return;
+  try{
+    const meta=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`,{headers:{Authorization:'Bearer '+accessToken}}).then(r=>r.json());
+    const sheetId=meta.sheets.find(s=>s.properties.title==='Clients').properties.sheetId;
+    await sheetReq('DELETE','',{requests:[{deleteDimension:{range:{sheetId,dimension:'ROWS',startIndex:row-1,endIndex:row}}}]});
+    await loadAll();showMsg('success','Client deleted.');
+  }catch(e){showMsg('error','Delete failed: '+e.message);}
+}
+
+function openPaymentModal(clientName){
+  document.getElementById('pm-client-name').value=clientName;
+  document.getElementById('pm-row').value='';
+  document.getElementById('payment-modal-title').textContent=`Add payment — ${clientName}`;
+  document.getElementById('pm-date').value=today();
+  document.getElementById('pm-amount').value='';
+  document.getElementById('pm-note').value='';
+  document.getElementById('payment-modal').classList.add('open');
+}
+function closePaymentModal(){document.getElementById('payment-modal').classList.remove('open');}
+
+async function savePayment(){
+  const clientName=document.getElementById('pm-client-name').value;
+  const date=document.getElementById('pm-date').value;
+  const amount=parseAmt(document.getElementById('pm-amount').value);
+  if(!date||!amount){alert('Date and amount are required');return;}
+  const note=document.getElementById('pm-note').value.trim();
+  const row=[clientName,date,amount,note,today()];
+  try{
+    await sheetReq('POST','Payments!A:E',{values:[row]});
+    const client=clientsData.find(c=>c.name===clientName);
+    if(client&&client.status!=='Cancelled'){
+      const collected=clientCollected(clientName)+amount;
+      let newStatus='Partial';
+      if(client.invoice>0&&collected>=client.invoice)newStatus='Paid';
+      else if(collected<=0)newStatus='Pending';
+      const cRow=[client.name,client.start,client.end,client.invoice,newStatus,client.notes];
+      await sheetReq('PUT',`Clients!A${client.row}:F${client.row}`,{values:[cRow]});
+    }
+    closePaymentModal();
+    expandedClients.add(clientName);
+    await loadAll();showMsg('success','Payment recorded.');
+  }catch(e){showMsg('error','Save failed: '+e.message);}
+}
+
+async function deletePayment(row){
+  if(!confirm('Delete this payment?'))return;
+  try{
+    const payment=paymentsData.find(p=>p.row===row);
+    const meta=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`,{headers:{Authorization:'Bearer '+accessToken}}).then(r=>r.json());
+    const sheetId=meta.sheets.find(s=>s.properties.title==='Payments').properties.sheetId;
+    await sheetReq('DELETE','',{requests:[{deleteDimension:{range:{sheetId,dimension:'ROWS',startIndex:row-1,endIndex:row}}}]});
+    // Recalculate client status after payment removed
+    if(payment){
+      const client=clientsData.find(c=>c.name===payment.clientName);
+      if(client&&client.status!=='Cancelled'){
+        const remainingCollected=clientCollected(client.name)-payment.amount;
+        let newStatus='Pending';
+        if(remainingCollected>0&&client.invoice>0&&remainingCollected>=client.invoice)newStatus='Paid';
+        else if(remainingCollected>0)newStatus='Partial';
+        const cRow=[client.name,client.start,client.end,client.invoice,newStatus,client.notes];
+        await sheetReq('PUT',`Clients!A${client.row}:F${client.row}`,{values:[cRow]});
+      }
+    }
+    await loadAll();showMsg('success','Payment deleted.');
+  }catch(e){showMsg('error','Delete failed: '+e.message);}
+}
+
+function openAcctModal(row=null){
+  editingAcctRow=row;
+  document.getElementById('acct-modal-title').textContent=row?'Edit transaction':'Add transaction';
+  if(row){
+    const r=accountsData.find(x=>x.row===row);
+    if(r){
+      document.getElementById('af-date').value=r.date;
+      document.getElementById('af-desc').value=r.desc;
+      document.getElementById('af-cat').value=r.cat||'Expense';
+      document.getElementById('af-debit').value=r.debit||'';
+      document.getElementById('af-credit').value=r.credit||'';
+      document.getElementById('af-ref').value=r.reference||'';
+    }
+  }else{
+    document.getElementById('af-date').value=today();
+    ['af-desc','af-debit','af-credit','af-ref'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('af-cat').value='Expense';
+  }
+  document.getElementById('acct-modal').classList.add('open');
+}
+function closeAcctModal(){document.getElementById('acct-modal').classList.remove('open');}
+
+async function deleteAcct(row){
+  if(!confirm('Delete this transaction?'))return;
+  try{
+    const meta=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`,{headers:{Authorization:'Bearer '+accessToken}}).then(r=>r.json());
+    const sheetId=meta.sheets.find(s=>s.properties.title==='Accounts').properties.sheetId;
+    await sheetReq('DELETE','',{requests:[{deleteDimension:{range:{sheetId,dimension:'ROWS',startIndex:row-1,endIndex:row}}}]});
+    await loadAll();showMsg('success','Transaction deleted.');
+  }catch(e){showMsg('error','Delete failed: '+e.message);}
+}
+
+async function saveAcct(){
+  const date=document.getElementById('af-date').value;
+  const desc=document.getElementById('af-desc').value.trim();
+  if(!date||!desc){alert('Date and description are required');return;}
+  const row=[date,desc,document.getElementById('af-cat').value,
+    parseAmt(document.getElementById('af-debit').value)||'',
+    parseAmt(document.getElementById('af-credit').value)||'',
+    '',document.getElementById('af-ref').value.trim()];
+  try{
+    if(editingAcctRow){
+      await sheetReq('PUT',`Accounts!A${editingAcctRow}:G${editingAcctRow}`,{values:[row]});
+    }else{
+      await sheetReq('POST','Accounts!A:G',{values:[row]});
+    }
+    closeAcctModal();await loadAll();showMsg('success','Transaction saved.');
+  }catch(e){showMsg('error','Save failed: '+e.message);}
+}
+</script>
+</body>
+</html>
